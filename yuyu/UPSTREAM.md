@@ -107,6 +107,12 @@ launcher écrit dans `horizon-args.txt`) : lancé autrement, le jeu se comporte 
 | `crates/horizon-client/src/accounts.rs` | `launched_by_yuyuframe()` ; `state()` rend `SignedIn` avec le compte passé par le launcher (`crate::auth::current()`) quand Starling n'a pas de compte à lui | Leur écran de compte et le bouton de l'écran-titre ne lisent que le compte enregistré par Starling : ils affichaient « pas connecté » alors que le jeu jouait avec le compte du launcher |
 | `crates/horizon-client/src/game/starling/setup/mod.rs` | Dans `poll_setup`, le téléchargement des fichiers du jeu lancé tout seul | Au premier démarrage, leur écran d'installation demandait de se connecter à **leur** compte (ou « Play offline ») avant de télécharger les fichiers de Minecraft. Lancé par YuyuFrame, le compte est déjà passé au jeu par `--session-file` |
 
+### winit sur iOS (`third_party/winit`)
+
+| Fichier | Changement | Pourquoi |
+|---|---|---|
+| `src/platform_impl/ios/app_state.rs` | `handle_main_events_cleared` relâche l'état de l'appli avant de libérer les fenêtres en attente d'un dessin, et ne les libère qu'après leur `RedrawRequested` (2026-11-28) | Ce lot pouvait tenir la dernière référence d'une fenêtre que le jeu avait déjà lâchée. Sa libération détruisait la `UIWindow`, UIKit appelait aussitôt `becomeKeyWindow` sur une autre fenêtre winit, qui empruntait l'état une seconde fois : la panique, survenue dans une méthode Objective-C, terminait l'appli environ une seconde après le clic sur « Lancer » (rapport `.ips` : `abort` sous `-[UIWindow dealloc]`) |
+
 ## Le reste à nous
 
 - `yuyu/` (ce dossier) : `build_engine.py`, qui compile le moteur avec leur propre script et le

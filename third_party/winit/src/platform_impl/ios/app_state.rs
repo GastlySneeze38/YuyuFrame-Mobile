@@ -701,9 +701,16 @@ pub fn handle_main_events_cleared(mtm: MainThreadMarker) {
     handle_user_events(mtm);
 
     let mut this = AppState::get_mut(mtm);
-    let redraw_events: Vec<EventWrapper> = this
-        .main_events_cleared_transition()
-        .into_iter()
+    let windows = this.main_events_cleared_transition();
+    drop(this);
+    // Horizon's patch (YuyuFrame, iOS): the set can hold the last reference to a window the app
+    // already dropped. Releasing it deallocates the `UIWindow`, and UIKit then moves the key
+    // window at once, calling `becomeKeyWindow` on another winit window, which borrows the app
+    // state again: with the borrow still held above, that panicked inside an Objective-C method
+    // and aborted the app a second after the game started. The windows are released here, the
+    // state no longer borrowed, and only once their redraws went out.
+    let redraw_events: Vec<EventWrapper> = windows
+        .iter()
         .map(|window| {
             EventWrapper::StaticEvent(Event::WindowEvent {
                 window_id: RootWindowId(window.id()),
@@ -711,9 +718,9 @@ pub fn handle_main_events_cleared(mtm: MainThreadMarker) {
             })
         })
         .collect();
-    drop(this);
 
     handle_nonuser_events(mtm, redraw_events);
+    drop(windows);
     handle_nonuser_event(mtm, EventWrapper::StaticEvent(Event::AboutToWait));
 }
 
