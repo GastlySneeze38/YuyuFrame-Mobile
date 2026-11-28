@@ -111,7 +111,7 @@ launcher écrit dans `horizon-args.txt`) : lancé autrement, le jeu se comporte 
 
 | Fichier | Changement | Pourquoi |
 |---|---|---|
-| `src/platform_impl/ios/app_state.rs` | `handle_main_events_cleared` relâche l'état de l'appli avant de libérer les fenêtres en attente d'un dessin, et ne les libère qu'après leur `RedrawRequested` (2026-11-28) | Ce lot pouvait tenir la dernière référence d'une fenêtre que le jeu avait déjà lâchée. Sa libération détruisait la `UIWindow`, UIKit appelait aussitôt `becomeKeyWindow` sur une autre fenêtre winit, qui empruntait l'état une seconde fois : la panique, survenue dans une méthode Objective-C, terminait l'appli environ une seconde après le clic sur « Lancer » (rapport `.ips` : `abort` sous `-[UIWindow dealloc]`) |
+| `src/platform_impl/ios/app_state.rs` | `handle_main_events_cleared` relâche l'état de l'appli avant de libérer les fenêtres en attente d'un dessin, et ne les libère qu'après leur `RedrawRequested` (2026-11-28) | Ce lot pouvait tenir la dernière référence d'une fenêtre que le jeu avait déjà lâchée. Sa libération détruisait la `UIWindow`, UIKit appelait aussitôt `becomeKeyWindow` sur une autre fenêtre winit, qui empruntait l'état une seconde fois : la panique, survenue dans une méthode Objective-C, aurait terminé l'appli. Ce n'était pas la cause du plantage au lancement du 2026-11-28 : la fenêtre qui reprenait la main était celle du launcher (tao), voir `docs/launcher/ios.md` |
 
 ## Le reste à nous
 
