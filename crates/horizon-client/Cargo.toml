@@ -138,6 +138,9 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 objc2 = "0.6"
 block2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSDictionary", "NSNotification", "NSString", "NSURL"] }
+# The game runs on iOS's main thread, whose stack is 1 MiB, against 8 on a desktop's: each call
+# from the loop runs on a stack of its own instead (`ios::BigStack`).
+stacker = "0.1"
 
 [target.'cfg(not(any(target_os = "macos", target_os = "ios")))'.dependencies]
 # OpenGL (WGL on Windows, EGL on Linux), the last fallback, for GPUs with no Vulkan or

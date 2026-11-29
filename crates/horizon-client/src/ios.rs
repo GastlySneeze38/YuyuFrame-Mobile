@@ -244,6 +244,70 @@ pub fn settle_orientation() {
     orient(&windows, game_in_front);
 }
 
+/// The stack the game's calls run on, and what must be left of the current one not to switch.
+const GAME_STACK: usize = 32 << 20;
+const GAME_STACK_RED_ZONE: usize = 4 << 20;
+
+/// The game's handler, each call of the loop run on a stack of its own. The game runs on iOS's
+/// main thread, whose stack is 1 MiB (8 on a desktop's main thread, which the game is made for):
+/// the loading screen's handoff to the game overflowed it, a crash and not a panic. The thread
+/// stays the main one, which UIKit and winit require; only the stack changes (`stacker`, a
+/// mapped stack with a guard page, given back after the call).
+pub(crate) struct BigStack<A>(pub(crate) A);
+
+impl<A> BigStack<A> {
+    fn on_stack<R>(&mut self, f: impl FnOnce(&mut A) -> R) -> R {
+        let app = &mut self.0;
+        stacker::maybe_grow(GAME_STACK_RED_ZONE, GAME_STACK, || f(app))
+    }
+}
+
+impl<T: 'static, A: winit::application::ApplicationHandler<T>> winit::application::ApplicationHandler<T>
+    for BigStack<A>
+{
+    fn new_events(
+        &mut self,
+        event_loop: &winit::event_loop::ActiveEventLoop,
+        cause: winit::event::StartCause,
+    ) {
+        self.on_stack(|app| app.new_events(event_loop, cause));
+    }
+    fn resumed(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
+        self.on_stack(|app| app.resumed(event_loop));
+    }
+    fn user_event(&mut self, event_loop: &winit::event_loop::ActiveEventLoop, event: T) {
+        self.on_stack(|app| app.user_event(event_loop, event));
+    }
+    fn window_event(
+        &mut self,
+        event_loop: &winit::event_loop::ActiveEventLoop,
+        window_id: winit::window::WindowId,
+        event: winit::event::WindowEvent,
+    ) {
+        self.on_stack(|app| app.window_event(event_loop, window_id, event));
+    }
+    fn device_event(
+        &mut self,
+        event_loop: &winit::event_loop::ActiveEventLoop,
+        device_id: winit::event::DeviceId,
+        event: winit::event::DeviceEvent,
+    ) {
+        self.on_stack(|app| app.device_event(event_loop, device_id, event));
+    }
+    fn about_to_wait(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
+        self.on_stack(|app| app.about_to_wait(event_loop));
+    }
+    fn suspended(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
+        self.on_stack(|app| app.suspended(event_loop));
+    }
+    fn exiting(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
+        self.on_stack(|app| app.exiting(event_loop));
+    }
+    fn memory_warning(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
+        self.on_stack(|app| app.memory_warning(event_loop));
+    }
+}
+
 /// The game's window on iOS: the whole screen (a size would be its frame, in points, and the
 /// game showed cropped), in landscape, without the status bar, and with the home indicator
 /// hidden while untouched.

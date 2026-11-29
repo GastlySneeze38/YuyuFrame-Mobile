@@ -1452,6 +1452,12 @@ impl Loading {
                 if let Some(r) = &mut self.renderer {
                     r.resize(size.width, size.height);
                 }
+                // The boot renderer draws the loading screen until the world's takes over: a
+                // phone turning its screen (iOS, portrait to landscape) resizes it too, or its
+                // frames stay the old size, stretched over the new one.
+                if let Some(boot) = &mut self.boot_renderer {
+                    boot.resize(size.width, size.height);
+                }
                 self.apply_menu_settings();
             }
             WindowEvent::RedrawRequested => self.draw(),

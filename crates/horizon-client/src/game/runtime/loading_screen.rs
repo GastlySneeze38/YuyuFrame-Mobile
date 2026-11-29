@@ -44,7 +44,7 @@ pub(super) fn spawn_in_host<A: winit::application::ApplicationHandler + 'static>
     app: A,
 ) {
     use winit::platform::ios::EventLoopExtIOS;
-    event_loop.spawn_app(app);
+    event_loop.spawn_app(crate::ios::BigStack(app));
 }
 
 /// The window's attributes with its first size. On iOS none: winit then covers the whole screen,
