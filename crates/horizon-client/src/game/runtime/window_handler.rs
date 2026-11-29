@@ -384,13 +384,13 @@ impl ApplicationHandler for Game<'_> {
         self.unclaimed_window = agent_started && !self.options.offscreen;
         // `--offscreen` renders into a texture: its window would only show white.
         let window_step = startup::step("window.create");
-        let window = match event_loop.create_window(
+        let window = match event_loop.create_window(super::loading_screen::sized_window(
             attributes
-                .with_inner_size(winit::dpi::LogicalSize::new(size[0], size[1]))
                 .with_fullscreen(fullscreen.then_some(winit::window::Fullscreen::Borderless(None)))
                 .with_visible(!self.options.offscreen)
                 .with_active(!agent_started),
-        ) {
+            size,
+        )) {
             Ok(w) => Arc::new(w),
             Err(e) => {
                 self.error = Some(e.into());
@@ -403,6 +403,9 @@ impl ApplicationHandler for Game<'_> {
         if let Some(hwnd) = hwnd(&window) {
             horizon_threads::system_menu::suppress(hwnd);
         }
+        // iOS: as the loading screen's window, in front of the launcher's and in landscape.
+        #[cfg(target_os = "ios")]
+        crate::ios::show_game();
         drop(window_step);
         match self.new_renderer(window.clone()) {
             Ok(r) => {

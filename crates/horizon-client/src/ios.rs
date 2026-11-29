@@ -170,7 +170,91 @@ fn bring_front(game: bool) -> bool {
     if HIDDEN.swap(!game, Ordering::AcqRel) != !game {
         VISIBILITY_CHANGE.store(if game { 2 } else { 1 }, Ordering::Release);
     }
+    orient(&windows, game);
     true
+}
+
+/// `UIInterfaceOrientationMask`: portrait, and both landscapes.
+const PORTRAIT: usize = 1 << 1;
+const LANDSCAPE: usize = (1 << 3) | (1 << 4);
+
+/// The launcher stays in portrait and the game in landscape. The game's view controller has its
+/// mask from its window's attributes (`ios_window`); the launcher's (tao's) takes one by
+/// `setSupportedInterfaceOrientations:`. Then the scene, shared by both windows, is asked to turn
+/// to the front one's: iOS 16 turns it only when asked (`requestGeometryUpdate`), earlier ones on
+/// `attemptRotationToDeviceOrientation`.
+fn orient(windows: &[(Retained<AnyObject>, bool)], game_in_front: bool) {
+    let mask = if game_in_front { LANDSCAPE } else { PORTRAIT };
+    // SAFETY: on the main thread (`windows` checked it): `rootViewController` and `windowScene`
+    // are nullable UIWindow properties, `respondsToSelector:` guards tao's setter, which takes a
+    // mask; the geometry preferences class and `setNeedsUpdateOfSupportedInterfaceOrientations`
+    // are iOS 16's, used only when the class exists, and the error handler may be nil.
+    unsafe {
+        for (window, is_game) in windows {
+            if *is_game {
+                continue;
+            }
+            let controller: Option<Retained<AnyObject>> = msg_send![&**window, rootViewController];
+            if let Some(controller) = controller {
+                let settable: Bool = msg_send![
+                    &*controller,
+                    respondsToSelector: objc2::sel!(setSupportedInterfaceOrientations:)
+                ];
+                if settable.as_bool() {
+                    let () = msg_send![&*controller, setSupportedInterfaceOrientations: PORTRAIT];
+                }
+            }
+        }
+        let Some((front, _)) = windows.iter().find(|(_, is_game)| *is_game == game_in_front) else {
+            return;
+        };
+        let Some(preferences) = AnyClass::get(c"UIWindowSceneGeometryPreferencesIOS") else {
+            let () = msg_send![class!(UIViewController), attemptRotationToDeviceOrientation];
+            return;
+        };
+        let controller: Option<Retained<AnyObject>> = msg_send![&**front, rootViewController];
+        if let Some(controller) = controller {
+            let () = msg_send![&*controller, setNeedsUpdateOfSupportedInterfaceOrientations];
+        }
+        let scene: Option<Retained<AnyObject>> = msg_send![&**front, windowScene];
+        let Some(scene) = scene else {
+            return;
+        };
+        let preferences: Option<Retained<AnyObject>> =
+            msg_send![msg_send![preferences, alloc], initWithInterfaceOrientations: mask];
+        if let Some(preferences) = preferences {
+            let no_handler: Option<&DynBlock<dyn Fn(NonNull<AnyObject>)>> = None;
+            let () = msg_send![
+                &*scene,
+                requestGeometryUpdateWithPreferences: &*preferences,
+                errorHandler: no_handler
+            ];
+        }
+    }
+}
+
+/// Puts the app in the orientation of the window in front: the launcher's in portrait, the
+/// game's in landscape. For the app hosting the game, once its window shows and when it comes
+/// back from the background. Nothing off the main thread or before the app has windows.
+pub fn settle_orientation() {
+    let Some(windows) = windows() else {
+        return;
+    };
+    let game_in_front = windows.iter().any(|(_, is_game)| *is_game) && !game_hidden();
+    orient(&windows, game_in_front);
+}
+
+/// The game's window on iOS: the whole screen (a size would be its frame, in points, and the
+/// game showed cropped), in landscape, without the status bar, and with the home indicator
+/// hidden while untouched.
+pub(crate) fn ios_window(
+    attributes: winit::window::WindowAttributes,
+) -> winit::window::WindowAttributes {
+    use winit::platform::ios::{ValidOrientations, WindowAttributesExtIOS};
+    attributes
+        .with_valid_orientations(ValidOrientations::Landscape)
+        .with_prefers_status_bar_hidden(true)
+        .with_prefers_home_indicator_hidden(true)
 }
 
 /// The pause menu's "Launcher" row: the launcher's window comes in front and the game's hides,

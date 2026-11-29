@@ -47,6 +47,21 @@ pub(super) fn spawn_in_host<A: winit::application::ApplicationHandler + 'static>
     event_loop.spawn_app(app);
 }
 
+/// The window's attributes with its first size. On iOS none: winit then covers the whole screen,
+/// where a size is the window's frame in points (`ios::ios_window`).
+pub(super) fn sized_window(
+    attributes: winit::window::WindowAttributes,
+    size: [f64; 2],
+) -> winit::window::WindowAttributes {
+    #[cfg(target_os = "ios")]
+    {
+        let _ = size;
+        crate::ios::ios_window(attributes)
+    }
+    #[cfg(not(target_os = "ios"))]
+    attributes.with_inner_size(winit::dpi::LogicalSize::new(size[0], size[1]))
+}
+
 /// The window system ended the event loop with a failure (on Linux, a compositor dropping the
 /// connection after a protocol error) while fullscreen was on: the next start opens windowed, so a
 /// fullscreen the system can't show doesn't crash every launch (#2904).
@@ -170,7 +185,7 @@ pub(super) enum WorldRenderer {
 pub(super) const TITLE_FRAME_WAIT: Duration = Duration::from_secs(1);
 impl Loading {
     fn show_startup_console(&self) -> bool {
-        cfg!(target_os = "android")
+        cfg!(any(target_os = "android", target_os = "ios"))
             && self.failure.is_none()
             && !self.setup.starting
             && self.menu.pending.is_none()
@@ -225,12 +240,12 @@ impl Loading {
         );
         // `--offscreen` renders into a texture: its window would only show white.
         let window_step = startup::step("window.create");
-        let window = match event_loop.create_window(
+        let window = match event_loop.create_window(sized_window(
             attributes
-                .with_inner_size(winit::dpi::LogicalSize::new(size[0], size[1]))
                 .with_fullscreen(fullscreen.then_some(winit::window::Fullscreen::Borderless(None)))
                 .with_visible(!self.options.as_ref().is_some_and(|o| o.offscreen)),
-        ) {
+            size,
+        )) {
             Ok(w) => Arc::new(w),
             Err(e) => {
                 self.error = Some(e.into());
@@ -243,6 +258,10 @@ impl Loading {
         if let Some(hwnd) = hwnd(&window) {
             horizon_threads::system_menu::suppress(hwnd);
         }
+        // iOS: the game's window exists only now, so the launcher's hides here (the touches were
+        // still the launcher's) and the screen turns to landscape.
+        #[cfg(target_os = "ios")]
+        crate::ios::show_game();
         drop(window_step);
         // The renderer takes seconds to build and winit's window sits white
         // until the first frame presents, so paint the boot screen on it and
