@@ -256,6 +256,12 @@ impl AppState {
         if !self.has_launched() || self.has_terminated() {
             return None;
         }
+        // Horizon's patch (YuyuFrame, iOS): with `spawn_app` the loop starts inside the host's
+        // run loop, in the middle of one of its turns, so the observers can see a wake-up before
+        // the turn's end observers ran. The events in progress go on; nothing to start.
+        if matches!(self.state_mut(), AppStateImpl::ProcessingEvents { .. }) {
+            return None;
+        }
 
         let (handler, event) = match (self.control_flow, self.take_state()) {
             (ControlFlow::Poll, AppStateImpl::PollFinished { waiting_handler }) => {
