@@ -309,16 +309,22 @@ impl<T: 'static, A: winit::application::ApplicationHandler<T>> winit::applicatio
 }
 
 /// The game's window on iOS: the whole screen (a size would be its frame, in points, and the
-/// game showed cropped), in landscape, without the status bar, and with the home indicator
-/// hidden while untouched.
+/// game showed cropped), in landscape, without the status bar, the system's edge swipes held
+/// back.
 pub(crate) fn ios_window(
     attributes: winit::window::WindowAttributes,
 ) -> winit::window::WindowAttributes {
-    use winit::platform::ios::{ValidOrientations, WindowAttributesExtIOS};
+    use winit::platform::ios::{ScreenEdge, ValidOrientations, WindowAttributesExtIOS};
     attributes
         .with_valid_orientations(ValidOrientations::Landscape)
         .with_prefers_status_bar_hidden(true)
-        .with_prefers_home_indicator_hidden(true)
+        // Left shown: iOS lets the edges wait for a second swipe (below) reliably only when the
+        // home indicator isn't hidden, and a hidden one comes back at the first touch anyway.
+        .with_prefers_home_indicator_hidden(false)
+        // The system's swipes from the edges (the home indicator's, which leaves the game, and
+        // the Control and Notification Centers') wait for a second swipe: a tap on a button at
+        // the bottom of a menu is the game's, not the start of a swipe home.
+        .with_preferred_screen_edges_deferring_system_gestures(ScreenEdge::ALL)
 }
 
 /// The pause menu's "Launcher" row: the launcher's window comes in front and the game's hides,
