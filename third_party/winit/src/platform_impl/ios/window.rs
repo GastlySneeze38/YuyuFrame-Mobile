@@ -189,12 +189,9 @@ impl Inner {
 
     pub fn pre_present_notify(&self) {}
 
+    /// Horizon's patch (YuyuFrame, iOS): the whole window's origin, with `inner_size`.
     pub fn inner_position(&self) -> Result<PhysicalPosition<i32>, NotSupportedError> {
-        let safe_area = self.safe_area_screen_space();
-        let position =
-            LogicalPosition { x: safe_area.origin.x as f64, y: safe_area.origin.y as f64 };
-        let scale_factor = self.scale_factor();
-        Ok(position.to_physical(scale_factor))
+        self.outer_position()
     }
 
     pub fn outer_position(&self) -> Result<PhysicalPosition<i32>, NotSupportedError> {
@@ -217,14 +214,13 @@ impl Inner {
         self.window.setBounds(bounds);
     }
 
+    /// Horizon's patch (YuyuFrame, iOS): the whole window, as `Resized` gives it (`layoutSubviews`)
+    /// and as the view the game draws into covers it. Upstream gives the safe area here, smaller:
+    /// the game laid its touch controls and menus out in that size while drawing and receiving
+    /// touches in the whole window's, so a button drawn in one place answered in another. The game
+    /// keeps clear of the notch with the insets it reads itself (`horizon_client::ios::safe_insets`).
     pub fn inner_size(&self) -> PhysicalSize<u32> {
-        let scale_factor = self.scale_factor();
-        let safe_area = self.safe_area_screen_space();
-        let size = LogicalSize {
-            width: safe_area.size.width as f64,
-            height: safe_area.size.height as f64,
-        };
-        size.to_physical(scale_factor)
+        self.outer_size()
     }
 
     pub fn outer_size(&self) -> PhysicalSize<u32> {
@@ -703,6 +699,9 @@ impl Inner {
         self.window.convertRect_fromCoordinateSpace(rect, &screen_space)
     }
 
+    // Horizon's patch: `inner_size` and `inner_position` no longer read it; kept as upstream wrote
+    // it, so the next winit update stays a plain merge.
+    #[allow(dead_code)]
     fn safe_area_screen_space(&self) -> CGRect {
         let bounds = self.window.bounds();
         if app_state::os_capabilities().safe_area {

@@ -11565,6 +11565,23 @@ pub(crate) fn run_with(
     {
         log::warn!("Original Android control textures: {e}");
     }
+    // YuyuFrame, iOS: the same textures. Its resources come prepared on a computer, which never
+    // fetches them, and without them every touch button was drawn as the plain fallback plate
+    // (`fitted_sprite`). Off the main thread, the app's, which no download may hold up: the GUI
+    // atlas reads them from the disk when it builds (`hud.rs`), so a first start that is quick
+    // enough has them, and the next ones always.
+    #[cfg(target_os = "ios")]
+    if options.execution_role.is_client() && vanilla_root.join("horizon-resources.json").is_file()
+    {
+        let root = vanilla_root.clone();
+        let _ = std::thread::Builder::new()
+            .name("control textures".into())
+            .spawn(move || {
+                if let Err(e) = horizon_client::android_control_assets::fetch(&root, |_, _| {}) {
+                    log::warn!("Original Android control textures: {e}");
+                }
+            });
+    }
     if options.execution_role.is_client() && !horizon_client::bedrock_touch::present(&vanilla_root)
     {
         let root = vanilla_root.clone();
