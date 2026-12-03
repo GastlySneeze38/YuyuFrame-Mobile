@@ -16,8 +16,23 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-/// Where the registry publishes its index (the launcher's `INDEX_URL`).
-pub const INDEX_URL: &str = "https://horizon-rust.github.io/horizon-mods/index.json";
+/// Where the registry publishes its index (the launcher's `INDEX_URL`). YuyuFrame (2026-12-03):
+/// the registry left GitHub (`horizon-rust.github.io/horizon-mods` and its releases answer 404);
+/// its index and files are on Horizon's own host now, the index unchanged (schema 1).
+pub const INDEX_URL: &str = "https://dl.playhorizon.dev/mods/pages/index.json";
+/// Where the index still names the registry's files, and where they are now: the same files,
+/// same sizes and SHA-256, under the same release tag.
+const OLD_FILE_HOST: &str = "https://github.com/horizon-rust/horizon-mods/releases/download/";
+const FILE_HOST: &str = "https://dl.playhorizon.dev/mods/releases/";
+
+/// A registry file's address, moved to where the registry keeps it now. A project's own GitHub
+/// release stays as it is.
+pub fn file_url(url: &str) -> String {
+    match url.strip_prefix(OLD_FILE_HOST) {
+        Some(rest) => format!("{FILE_HOST}{rest}"),
+        None => url.to_owned(),
+    }
+}
 /// The Minecraft version this game is: the registry's `game`.
 pub const GAME: &str = horizon_core::version::VERSION_ID;
 /// The registry's pages on the website, `<SITE>/<id>`.
@@ -209,7 +224,7 @@ pub fn install(
     if let Some(other) = list.taken_by(&relative, id) {
         return Err(format!("{relative} belongs to {other}: remove it first"));
     }
-    let bytes = get(&v.file.url, v.file.size)?;
+    let bytes = get(&file_url(&v.file.url), v.file.size)?;
     let staging = home.join(DOWNLOADS);
     fs::create_dir_all(&staging).map_err(|e| format!("{}: {e}", staging.display()))?;
     let download = staging.join(format!("{id}.hmod.part"));
