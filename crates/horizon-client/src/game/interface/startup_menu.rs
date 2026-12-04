@@ -1143,6 +1143,14 @@ impl Loading {
 
     fn menu_action(&mut self, event_loop: &dyn EventLoopCtl, action: Action) {
         match action {
+            // iOS (YuyuFrame): the app cannot end itself; Quit hands the screen back to the
+            // launcher, as the title screen's does (world_session.rs).
+            #[cfg(target_os = "ios")]
+            Action::Quit => {
+                let _ = event_loop;
+                crate::ios::show_launcher();
+            }
+            #[cfg(not(target_os = "ios"))]
             Action::Quit => event_loop.exit(),
             Action::Options => self.open_menu_options(Page::Main),
             Action::Accessibility => self.open_menu_options(Page::Accessibility),

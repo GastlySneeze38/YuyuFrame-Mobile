@@ -26,6 +26,14 @@ impl Game<'_> {
         match action {
             // A splitscreen player's title never ends the process (P1's does).
             Action::Quit if self.options.split_guest => {}
+            // iOS (YuyuFrame): no app may end itself, and the game runs in the launcher's: Quit
+            // hands the screen back to the launcher, the game left on its title behind it.
+            #[cfg(target_os = "ios")]
+            Action::Quit => {
+                let _ = event_loop;
+                crate::ios::show_launcher();
+            }
+            #[cfg(not(target_os = "ios"))]
             Action::Quit => event_loop.exit(),
             Action::Options => self.open_options(true),
             Action::Accessibility => {
