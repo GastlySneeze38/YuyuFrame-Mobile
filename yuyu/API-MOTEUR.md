@@ -111,7 +111,7 @@ direct à Android. Donc :
 ## Pas encore dans l'API
 
 - **Catalogue** (registre Horizon + Modrinth, images des projets) : le registre Horizon est déjà
-  fait par notre launcher (`Launcher-Client/Backend/src/minecraft/launcher/horizon/content.rs`,
+  fait par notre launcher (`Launcher/Backend/src/minecraft/launcher/horizon/content.rs`,
   aussi sur Android) ; à déplacer ici, avec Modrinth, pour n'en garder qu'une implémentation.
 - **Thème** : le jeu n'a aujourd'hui que celui des commandes tactiles ; ce que les couleurs d'un
   launcher doivent changer en jeu reste à décider.
@@ -121,7 +121,7 @@ direct à Android. Donc :
 
 - Le moteur : `horizon-client-render` (`graphics::FILE`, `own_skin::DIR` / `PROFILES`,
   `android_display` : `ASPECTS` et clés, `skins::process_legacy_skin` / `process_cape`).
-- YuyuFrame : `Launcher-Client/Backend` (Android seulement), dépendance Git sur le dépôt public
+- YuyuFrame : `Launcher/Backend` (Android seulement), dépendance Git sur le dépôt public
   `YuyuFrame-Mobile`, remplacée en local par `horizon-android/` (`.cargo/config.toml` à la racine du
   monorepo, hors du dépôt public du launcher). **Publier `YuyuFrame-Mobile` avant le launcher**,
   sinon sa CI ne trouve pas la crate.

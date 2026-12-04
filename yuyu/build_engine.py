@@ -4,7 +4,7 @@
 Le seul fichier à nous dans horizon-android/ avec UPSTREAM.md : tout le reste est le code de
 Starling, inchangé. Ce script réutilise les fonctions de leur propre construction
 (packaging/android/build_apk.py), sans en recopier aucune, et range le résultat dans le module
-Gradle `starling` du launcher (Launcher-Client/Backend/gen/android/starling/src/main/) :
+Gradle `starling` du launcher (Launcher/Backend/gen/android/starling/src/main/) :
 
 - jniLibs/arm64-v8a/ : libhorizon_android.so (le jeu), libstarling_java.so et
   libstarling_javac.so (les lanceurs Java qui préparent les fichiers du jeu sur le téléphone),
@@ -17,7 +17,7 @@ Gradle `starling` du launcher (Launcher-Client/Backend/gen/android/starling/src/
     python horizon-android/yuyu/build_engine.py --profile release
     python horizon-android/yuyu/build_engine.py --no-build       # dépose le dernier build
 
-Ensuite : `npm --prefix Launcher-Client/Frontend run tauri android build` (ou `dev`).
+Ensuite : `npm --prefix Launcher/Frontend run tauri android build` (ou `dev`).
 
 Il faut le SDK Android (ANDROID_HOME, ici D:\\Android\\Sdk) avec le NDK et les build-tools que
 fixe build_apk.py, la cible Rust aarch64-linux-android et cargo-ndk.
@@ -32,7 +32,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ENGINE = HERE.parent
-MODULE = ENGINE.parent / "Launcher-Client" / "Backend" / "gen" / "android" / "starling" / "src" / "main"
+MODULE = ENGINE.parent / "Launcher" / "Backend" / "gen" / "android" / "starling" / "src" / "main"
 
 
 def load_build_apk():
