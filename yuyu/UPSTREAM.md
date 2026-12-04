@@ -120,7 +120,7 @@ launcher écrit dans `horizon-args.txt`) : lancé autrement, le jeu se comporte 
 
 - `yuyu/` (ce dossier) : `build_engine.py`, qui compile le moteur avec leur propre script et le
   dépose dans l'appli, et ce fichier.
-- Hors d'ici, dans `Launcher/Backend/gen/android/starling/` : le module Gradle qui lit
+- Hors d'ici, dans `Launcher-Yuyuframe/Backend/gen/android/starling/` : le module Gradle qui lit
   leur Java et leurs ressources, et `YuyuGameActivity` (hérite de leur `StarlingActivity`,
   change `releaseBuild` et `versionName`).
 
