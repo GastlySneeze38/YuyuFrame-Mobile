@@ -564,16 +564,15 @@ impl WinitView {
             text.to_string().chars().flat_map(|c| {
                 // Horizon (YuyuFrame): the keyboard's return key types a line break, which the
                 // game took for a character: it never sent a chat line. It is the Enter key, as a
-                // hardware keyboard's (text "", as on the desktop).
-                if c == '
-' || c == '' {
+                // hardware keyboard's (text "\r", as on the desktop).
+                if c == '\n' || c == '\r' {
                     return [ElementState::Pressed, ElementState::Released].map(|state| {
                         EventWrapper::StaticEvent(Event::WindowEvent {
                             window_id,
                             event: WindowEvent::KeyboardInput {
                                 event: KeyEvent {
                                     text: (state == ElementState::Pressed)
-                                        .then(|| smol_str::SmolStr::new_inline("")),
+                                        .then(|| smol_str::SmolStr::new_inline("\r")),
                                     state,
                                     location: KeyLocation::Standard,
                                     repeat: false,

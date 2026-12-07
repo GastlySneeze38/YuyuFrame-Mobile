@@ -68,6 +68,8 @@ fn name_servers(conf: &str) -> Vec<SocketAddr> {
 /// uses the name servers of the network in use. The reply is the same DNS message the
 /// hand-made question gets, read the same way. No record (or no answer) is no redirect.
 #[cfg(target_os = "ios")]
+// The crate denies unsafe code; this call into the system's C library is the one exception.
+#[allow(unsafe_code)]
 pub(super) fn query_srv_system(name: &str) -> Option<(String, u16)> {
     use std::ffi::{CString, c_char, c_int};
     #[link(name = "resolv")]
