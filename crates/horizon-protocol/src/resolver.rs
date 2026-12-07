@@ -73,10 +73,21 @@ pub fn server_redirect(host: &str, port: u16) -> (String, u16) {
 }
 
 fn srv_redirect(name: &str) -> Option<(String, u16)> {
-    let servers = NAME_SERVERS
-        .get()
-        .map_or_else(dns::system_name_servers, |source| source());
-    dns::query_srv(name, &servers, dns::SERVER_TIMEOUT)
+    // YuyuFrame (iOS): an app can't read /etc/resolv.conf, so the list of name servers came
+    // back empty and no SRV record was ever found: servers whose address gives its port only by
+    // SRV (most hosted ones) were joined on 25565 and never answered. The system's resolver
+    // asks the question instead, with the network's own settings (VPN, encrypted DNS).
+    #[cfg(target_os = "ios")]
+    {
+        dns::query_srv_system(name)
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let servers = NAME_SERVERS
+            .get()
+            .map_or_else(dns::system_name_servers, |source| source());
+        dns::query_srv(name, &servers, dns::SERVER_TIMEOUT)
+    }
 }
 
 #[cfg(test)]

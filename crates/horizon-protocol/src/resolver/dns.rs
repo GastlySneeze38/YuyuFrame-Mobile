@@ -2,6 +2,10 @@
 //! turn, one UDP try of 1 s (`com.sun.jndi.dns.timeout.retries` = 1), TCP when
 //! the reply is truncated, and the answer's first SRV record. By hand, so the
 //! game needs no async runtime or resolver library for one question.
+//!
+//! YuyuFrame (iOS): the question goes to the system's resolver (`query_srv_system`), the only
+//! way an app there reaches the name servers; the rest of this file stays for the other systems.
+#![cfg_attr(target_os = "ios", allow(dead_code))]
 use std::{
     io::{Read, Write},
     net::{SocketAddr, TcpStream, UdpSocket},
@@ -58,6 +62,45 @@ fn name_servers(conf: &str) -> Vec<SocketAddr> {
         .filter_map(|ip| ip.split('%').next()?.parse::<std::net::IpAddr>().ok())
         .map(|ip| SocketAddr::new(ip, 53))
         .collect()
+}
+
+/// iOS: the SRV question asked through the system's resolver (libresolv's `res_query`), which
+/// uses the name servers of the network in use. The reply is the same DNS message the
+/// hand-made question gets, read the same way. No record (or no answer) is no redirect.
+#[cfg(target_os = "ios")]
+pub(super) fn query_srv_system(name: &str) -> Option<(String, u16)> {
+    use std::ffi::{CString, c_char, c_int};
+    #[link(name = "resolv")]
+    unsafe extern "C" {
+        // `res_query` is a macro for this symbol in Apple's <resolv.h>.
+        fn res_9_query(
+            dname: *const c_char,
+            class: c_int,
+            kind: c_int,
+            answer: *mut u8,
+            anslen: c_int,
+        ) -> c_int;
+    }
+    const CLASS_IN: c_int = 1;
+    let name = CString::new(name).ok()?;
+    let mut answer = vec![0u8; 4096];
+    // SAFETY: a NUL-terminated name, and a buffer whose length is given; `res_query` writes at
+    // most that much and returns the reply's length, or -1.
+    let len = unsafe {
+        res_9_query(
+            name.as_ptr(),
+            CLASS_IN,
+            c_int::from(TYPE_SRV),
+            answer.as_mut_ptr(),
+            answer.len() as c_int,
+        )
+    };
+    let msg = answer.get(..usize::try_from(len).ok()?.min(answer.len()))?;
+    let id = u16::from_be_bytes([*msg.first()?, *msg.get(1)?]);
+    match parse_answer(id, msg)? {
+        Reply::Answer(srv) => srv,
+        _ => None,
+    }
 }
 
 enum Reply {
