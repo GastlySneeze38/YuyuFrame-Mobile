@@ -67,29 +67,43 @@ fn name_servers(conf: &str) -> Vec<SocketAddr> {
 /// iOS: the SRV question asked through the system's resolver (libresolv's `res_query`), which
 /// uses the name servers of the network in use. The reply is the same DNS message the
 /// hand-made question gets, read the same way. No record (or no answer) is no redirect.
+///
+/// libresolv is opened at run time rather than linked: the game reaches the app as a static
+/// library, and a `#[link]` on it does not reach Xcode's final link (`_res_9_query` undefined).
 #[cfg(target_os = "ios")]
 // The crate denies unsafe code; this call into the system's C library is the one exception.
 #[allow(unsafe_code)]
 pub(super) fn query_srv_system(name: &str) -> Option<(String, u16)> {
-    use std::ffi::{CString, c_char, c_int};
-    #[link(name = "resolv")]
+    use std::ffi::{CString, c_char, c_int, c_void};
+    use std::sync::OnceLock;
+    // `res_query` is a macro for `res_9_query` in Apple's <resolv.h>.
+    type ResQuery = unsafe extern "C" fn(*const c_char, c_int, c_int, *mut u8, c_int) -> c_int;
     unsafe extern "C" {
-        // `res_query` is a macro for this symbol in Apple's <resolv.h>.
-        fn res_9_query(
-            dname: *const c_char,
-            class: c_int,
-            kind: c_int,
-            answer: *mut u8,
-            anslen: c_int,
-        ) -> c_int;
+        // In libSystem, which every app links.
+        fn dlopen(path: *const c_char, mode: c_int) -> *mut c_void;
+        fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
     }
+    static RES_QUERY: OnceLock<Option<ResQuery>> = OnceLock::new();
+    let res_query = (*RES_QUERY.get_or_init(|| {
+        const RTLD_LAZY: c_int = 0x1;
+        // SAFETY: NUL-terminated literals; the library is never closed, so the pointer stays
+        // valid, and `res_9_query` has the signature of `ResQuery`.
+        unsafe {
+            let lib = dlopen(c"/usr/lib/libresolv.9.dylib".as_ptr(), RTLD_LAZY);
+            if lib.is_null() {
+                return None;
+            }
+            let sym = dlsym(lib, c"res_9_query".as_ptr());
+            (!sym.is_null()).then(|| std::mem::transmute::<*mut c_void, ResQuery>(sym))
+        }
+    }))?;
     const CLASS_IN: c_int = 1;
     let name = CString::new(name).ok()?;
     let mut answer = vec![0u8; 4096];
     // SAFETY: a NUL-terminated name, and a buffer whose length is given; `res_query` writes at
     // most that much and returns the reply's length, or -1.
     let len = unsafe {
-        res_9_query(
+        res_query(
             name.as_ptr(),
             CLASS_IN,
             c_int::from(TYPE_SRV),
