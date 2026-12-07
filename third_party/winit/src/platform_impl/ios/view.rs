@@ -1,5 +1,6 @@
 #![allow(clippy::unnecessary_cast)]
 use std::cell::{Cell, RefCell};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use objc2::rc::Retained;
 use objc2::runtime::{NSObjectProtocol, ProtocolObject};
@@ -333,6 +334,12 @@ declare_class!(
     }
 
     unsafe impl UITextInputTraits for WinitView {
+        // Horizon (YuyuFrame): "Send" on the keyboard of a chat line (`set_return_key_send`).
+        // `UIReturnKeyType`: Default 0, Send 7.
+        #[method(returnKeyType)]
+        fn return_key_type(&self) -> isize {
+            if RETURN_KEY_SEND.load(Ordering::Relaxed) { 7 } else { 0 }
+        }
     }
 
     unsafe impl UIKeyInput for WinitView {
@@ -352,6 +359,13 @@ declare_class!(
         }
     }
 );
+
+/// Horizon (YuyuFrame): the system keyboard's return key says "Send" (`platform::ios`).
+static RETURN_KEY_SEND: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn set_return_key_send(send: bool) {
+    RETURN_KEY_SEND.store(send, Ordering::Relaxed);
+}
 
 impl WinitView {
     pub(crate) fn new(
@@ -548,6 +562,31 @@ impl WinitView {
         app_state::handle_nonuser_events(
             mtm,
             text.to_string().chars().flat_map(|c| {
+                // Horizon (YuyuFrame): the keyboard's return key types a line break, which the
+                // game took for a character: it never sent a chat line. It is the Enter key, as a
+                // hardware keyboard's (text "", as on the desktop).
+                if c == '
+' || c == '' {
+                    return [ElementState::Pressed, ElementState::Released].map(|state| {
+                        EventWrapper::StaticEvent(Event::WindowEvent {
+                            window_id,
+                            event: WindowEvent::KeyboardInput {
+                                event: KeyEvent {
+                                    text: (state == ElementState::Pressed)
+                                        .then(|| smol_str::SmolStr::new_inline("")),
+                                    state,
+                                    location: KeyLocation::Standard,
+                                    repeat: false,
+                                    logical_key: Key::Named(NamedKey::Enter),
+                                    physical_key: PhysicalKey::Code(KeyCode::Enter),
+                                    platform_specific: KeyEventExtra {},
+                                },
+                                is_synthetic: false,
+                                device_id: DEVICE_ID,
+                            },
+                        })
+                    });
+                }
                 let text = smol_str::SmolStr::from_iter([c]);
                 // Emit both press and release events
                 [ElementState::Pressed, ElementState::Released].map(|state| {

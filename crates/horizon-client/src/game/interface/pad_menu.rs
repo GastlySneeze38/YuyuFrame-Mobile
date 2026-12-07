@@ -2434,10 +2434,14 @@ impl Game<'_> {
     /// player, so the keyboard waits for A on its chat box.
     fn pad_auto_keyboard(&mut self) {
         let menu = &self.pad.menu;
+        // YuyuFrame (phones): the touch controls' buttons mark the pad as in use, so opening the
+        // chat from one opened this keyboard over the system's: two keyboards. With the touch
+        // controls showing, the system's keyboard is the one (touch/mod.rs).
+        let touch = self.input_mode == horizon_client::input_mode::InputMode::Touch;
         if osk_auto_opens(
             menu.osk.is_some(),
             menu.osk_dismissed,
-            self.pad.in_use,
+            self.pad.in_use && !touch,
             menu.open_polls,
             !self.prompt_open()
                 && ((self.screen == Screen::Chat && !self.ui.in_bed_chat)

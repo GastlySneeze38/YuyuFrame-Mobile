@@ -454,3 +454,10 @@ pub enum StatusBarStyle {
     LightContent,
     DarkContent,
 }
+
+/// Horizon (YuyuFrame): what the return key of the system's keyboard says. `true` shows "Send"
+/// (a chat line goes on Enter), `false` the plain return key (a sign's or a book's new line).
+/// Read when the keyboard comes up: set it before `set_ime_allowed(true)`.
+pub fn set_return_key_send(send: bool) {
+    crate::platform_impl::set_return_key_send(send);
+}

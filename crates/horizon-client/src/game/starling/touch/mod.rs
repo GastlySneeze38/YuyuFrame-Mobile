@@ -1074,6 +1074,14 @@ impl Game<'_> {
         if keyboard != self.touch.keyboard
             && let Some(window) = &self.window
         {
+            // YuyuFrame (iOS): the keyboard's return key says "Send" on a chat line, where Enter
+            // sends it; elsewhere (a sign, a book) it is a plain return. Read as it comes up.
+            #[cfg(target_os = "ios")]
+            if keyboard {
+                winit::platform::ios::set_return_key_send(
+                    self.screen == Screen::Chat && self.sign_edit.is_none() && self.book.is_none(),
+                );
+            }
             window.set_ime_allowed(keyboard);
         }
         if keyboard != self.touch.keyboard && self.window.is_some() {
